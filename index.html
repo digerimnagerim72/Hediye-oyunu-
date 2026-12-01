@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Milyarder Yayını</title>
+<style>
+:root{--bg1:#1d1033;--bg2:#08040f;--gain:#3dff8a;--loss:#ff4d6d;--gold:#ffd24a}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:var(--bg2);color:#fff;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+body{background:radial-gradient(circle at 50% 35%,var(--bg1),var(--bg2) 70%)}
+canvas{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
+#app{position:relative;z-index:2;height:100%;display:flex;flex-direction:column;align-items:center;gap:10px;padding:calc(env(safe-area-inset-top) + 14px) 16px calc(env(safe-area-inset-bottom) + 14px)}
+#top{align-self:flex-start;display:flex;align-items:center;gap:8px;font-size:12px;opacity:.75}
+#dot{width:9px;height:9px;border-radius:50%;background:#888}
+#dot.ok{background:var(--gain)}#dot.err{background:var(--loss)}#dot.demo{background:var(--gold)}
+h1{font-size:clamp(18px,6vw,28px);font-weight:900;text-align:center;letter-spacing:.5px;text-shadow:0 3px 0 #000}
+#rules{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.chip{padding:6px 12px;border-radius:999px;font-weight:800;font-size:14px;background:rgba(255,255,255,.1);border:2px solid transparent}
+.chip.gain{border-color:var(--gain);color:var(--gain)}
+.chip.loss{border-color:var(--loss);color:var(--loss)}
+#moneyWrap{display:flex;align-items:center;gap:8px;padding:8px 18px;border-radius:16px;background:rgba(0,0,0,.45);font-weight:900;font-size:clamp(24px,8.5vw,44px);font-variant-numeric:tabular-nums;transition:color .2s}
+#moneyWrap.pop-gain{animation:popg .5s}
+#moneyWrap.pop-loss{animation:popl .5s}
+@keyframes popg{0%{transform:scale(1)}30%{transform:scale(1.15);color:var(--gain)}100%{transform:scale(1)}}
+@keyframes popl{0%{transform:translateX(0)}20%{transform:translateX(-10px);color:var(--loss)}40%{transform:translateX(10px)}60%{transform:translateX(-6px)}100%{transform:translateX(0)}}
+#rank{font-weight:800;color:var(--gold);font-size:16px}
+#bar{width:min(86vw,420px);height:14px;border-radius:8px;background:rgba(255,255,255,.15);overflow:hidden}
+#fill{height:100%;width:0;background:linear-gradient(90deg,#ffd24a,#ff7a3d);transition:width .15s}
+#goalTxt{font-size:12px;opacity:.7}
+#stage{flex:1;width:100%;position:relative;display:flex;align-items:center;justify-content:center;min-height:0}
+#vortex{width:min(62vw,260px);aspect-ratio:1;border-radius:50%;background:conic-gradient(#7affc8,#7a5cff,#ff5ca8,#7affc8);-webkit-mask:radial-gradient(circle,transparent 36%,#000 40%,#000 58%,transparent 70%);mask:radial-gradient(circle,transparent 36%,#000 40%,#000 58%,transparent 70%);animation:spin 3s linear infinite;opacity:.55}
+@keyframes spin{to{transform:rotate(360deg)}}
+#delta{position:absolute;font-size:clamp(40px,14vw,76px);font-weight:900;text-shadow:0 4px 0 #000;opacity:0;pointer-events:none}
+#delta.gain{color:var(--gain);animation:rise 1.3s ease-out}
+#delta.loss{color:var(--loss);animation:rise 1.3s ease-out}
+@keyframes rise{0%{opacity:0;transform:scale(.6) translateY(30px)}15%{opacity:1;transform:scale(1.1)}100%{opacity:0;transform:scale(1) translateY(-60px)}}
+#feed{width:min(92vw,440px);min-height:104px;display:flex;flex-direction:column;gap:4px}
+.ev{padding:6px 10px;border-radius:10px;background:rgba(0,0,0,.5);font-size:14px;font-weight:700;border-left:4px solid #888;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ev.gain{border-color:var(--gain)}.ev.loss{border-color:var(--loss)}
+#win{position:fixed;inset:0;z-index:5;display:none;align-items:center;justify-content:center;text-align:center;background:rgba(0,0,0,.7);font-size:clamp(40px,14vw,80px);font-weight:900;color:var(--gold);text-shadow:0 4px 0 #000;line-height:1.2}
+#win.show{display:flex;animation:rise2 .5s}
+@keyframes rise2{from{opacity:0;transform:scale(.7)}to{opacity:1;transform:scale(1)}}
+#test{position:fixed;right:8px;bottom:8px;z-index:6;display:flex;gap:6px;flex-wrap:wrap;max-width:60vw;justify-content:flex-end}
+#test[hidden]{display:none}
+#test button{padding:8px 10px;border-radius:8px;border:0;background:#fff;color:#000;font-weight:800;font-size:13px}
+</style>
+</head>
+<body>
+<canvas id="fx"></canvas>
+<div id="app">
+  <div id="top"><span id="dot"></span><span id="stat">Başlıyor…</span></div>
+  <h1 id="title"></h1>
+  <div id="rules"></div>
+  <div id="moneyWrap"><span>💵</span><span id="money">0</span></div>
+  <div id="rank"></div>
+  <div id="bar"><div id="fill"></div></div>
+  <div id="goalTxt"></div>
+  <div id="stage"><div id="vortex"></div><div id="delta"></div></div>
+  <div id="feed"></div>
+</div>
+<div id="win"><div>🏆<br>MİLYARDER!</div></div>
+<div id="test" hidden></div>
+
+<script>
+(() => {
+'use strict';
+
+/* ================= AYARLAR (buradan değiştir) ================= */
+const CFG = {
+  title: 'HEDİYELER PARAYI YÖNETİYOR',
+  start: 100_000_000,          // başlangıç parası
+  goal: 1_000_000_000,         // hedef (1 milyar)
+  fallbackPerDiamond: 100_000, // kuralı olmayan hediyelerde elmas başına eklenecek para (0 = yok say)
+  // name: TikTok'taki İngilizce hediye adı. İstersen giftId de yazabilirsin: {id: 5655, ...}
+  // delta pozitifse para artar, negatifse azalır.
+  rules: [
+    { name: 'GG',     delta:  20_000_000, icon: '🟢' },
+    { name: 'TikTok', delta: -20_000_000, icon: '🔴' },
+  ],
+  ranks: [
+    [0, 'Fakir'], [1e6, 'Milyoner'], [1e8, 'Çok Zengin'], [1e9, 'Milyarder'], [1e10, 'Süper Milyarder'],
+  ],
+};
+/* =============================================================== */
+
+const q = new URLSearchParams(location.search);
+const $ = id => document.getElementById(id);
+const moneyEl = $('money'), moneyWrap = $('moneyWrap');
+const STORE = 'mb_money_v1';
+
+function safeGet(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }
+function safeSet(k,v){ try { localStorage.setItem(k,v); } catch(e){} }
+
+let money = Number(q.get('start')) || CFG.start;
+const saved = safeGet(STORE);
+if (saved !== null && !isNaN(Number(saved)) && !q.get('start')) money = Number(saved);
+let disp = money, goalHit = money >= CFG.goal;
+
+const fmtFull = n => Math.round(n).toLocaleString('tr-TR');
+function short(n){
+  const a = Math.abs(n);
+  if (a >= 1e9) return +(n/1e9).toFixed(2) + 'Mr';
+  if (a >= 1e6) return +(n/1e6).toFixed(2) + 'M';
+  if (a >= 1e3) return +(n/1e3).toFixed(1) + 'B';
+  return String(n);
+}
+const sign = n => (n >= 0 ? '+' : '−') + short(Math.abs(n));
+
+/* ---------- Arayüz ---------- */
+$('title').textContent = CFG.title;
+CFG.rules.forEach(r => {
+  const c = document.createElement('div');
+  c.className = 'chip ' + (r.delta >= 0 ? 'gain' : 'loss');
+  c.textContent = (r.icon || '🎁') + ' ' + (r.name || ('#' + r.id)) + ' ' + sign(r.delta);
+  $('rules').appendChild(c);
+});
+function rankOf(n){ let t = CFG.ranks[0][1]; for (const [v,name] of CFG.ranks) if (n >= v) t = name; return t; }
+
+function setStatus(kind, text){
+  $('dot').className = kind; $('stat').textContent = text;
+}
+
+function feed(user, giftName, count, delta){
+  const d = document.createElement('div');
+  d.className = 'ev ' + (delta >= 0 ? 'gain' : 'loss');
+  d.textContent = user + ': ' + giftName + (count > 1 ? ' x' + count : '') + ' → ' + sign(delta);
+  const f = $('feed');
+  f.appendChild(d);
+  while (f.children.length > 4) f.removeChild(f.firstChild);
+}
+
+function showDelta(delta){
+  const el = $('delta');
+  el.className = '';
+  void el.offsetWidth;
+  el.textContent = sign(delta);
+  el.className = delta >= 0 ? 'gain' : 'loss';
+  moneyWrap.classList.remove('pop-gain','pop-loss');
+  void moneyWrap.offsetWidth;
+  moneyWrap.classList.add(delta >= 0 ? 'pop-gain' : 'pop-loss');
+}
+
+/* ---------- Efektler ---------- */
+const cv = $('fx'), cx = cv.getContext('2d');
+let W = 0, H = 0;
+function resize(){
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  W = innerWidth; H = innerHeight;
+  cv.width = W * dpr; cv.height = H * dpr;
+  cx.setTransform(dpr,0,0,dpr,0,0);
+}
+addEventListener('resize', resize); resize();
+const P = [];
+function burst(kind, count){
+  const n = Math.min(60, 12 + count * 4);
+  for (let i = 0; i < n; i++){
+    if (kind === 'gain'){
+      P.push({k:0, x:Math.random()*W, y:-30 - Math.random()*H*0.3, vx:(Math.random()-.5)*1.2, vy:2+Math.random()*3,
+              r:Math.random()*6, vr:(Math.random()-.5)*.1, s:22+Math.random()*16, ch:Math.random()<.7?'💵':'🪙', life:1});
+    } else {
+      P.push({k:1, x:Math.random()*W, y:H*0.1 + Math.random()*H*0.8, vx:0, vy:0,
+              r:0, vr:0, s:24+Math.random()*14, ch:Math.random()<.7?'💸':'🪙', life:1});
+    }
+  }
+}
+
+function frame(){
+  cx.clearRect(0,0,W,H);
+  for (let i = P.length - 1; i >= 0; i--){
+    const p = P[i];
+    if (p.k === 0){
+      p.vy += 0.08; p.x += p.vx; p.y += p.vy; p.r += p.vr;
+      if (p.y > H + 40){ P.splice(i,1); continue; }
+    } else {
+      const tx = W/2, ty = H*0.55, dx = tx - p.x, dy = ty - p.y;
+      p.x += dx*0.06; p.y += dy*0.06; p.r += 0.15; p.s *= 0.985; p.life -= 0.008;
+      if (Math.hypot(dx,dy) < 25 || p.life <= 0){ P.splice(i,1); continue; }
+    }
+    cx.save();
+    cx.translate(p.x,p.y); cx.rotate(p.r);
+    cx.globalAlpha = p.k ? Math.min(1, p.life*1.5) : 1;
+    cx.font = p.s + 'px serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle';
+    cx.fillText(p.ch, 0, 0);
+    cx.restore();
+  }
+  const diff = money - disp;
+  if (Math.abs(diff) < 1) disp = money; else disp += diff * 0.1;
+  const txt = fmtFull(disp);
+  if (moneyEl.textContent !== txt) moneyEl.textContent = txt;
+  const pct = Math.max(0, Math.min(1, disp / CFG.goal));
+  $('fill').style.width = (pct * 100).toFixed(1) + '%';
+  $('rank').textContent = rankOf(disp);
+  $('goalTxt').textContent = 'Hedef: ' + fmtFull(CFG.goal) + ' (%' + (pct*100).toFixed(1) + ')';
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+/* ---------- Oyun mantığı ---------- */
+function findRule(ev){
+  const name = String(ev.giftName || '').trim().toLowerCase();
+  return CFG.rules.find(r => (r.id != null && Number(r.id) === Number(ev.giftId)) ||
+                             (r.name && r.name.toLowerCase() === name));
+}
+
+function applyGift(ev){
+  const count = Math.max(1, Number(ev.count) || 1);
+  const rule = findRule(ev);
+  const delta = rule ? rule.delta * count
+                     : CFG.fallbackPerDiamond * (Number(ev.diamonds) || 0) * count;
+  if (!delta) return;
+  money = Math.max(0, money + delta);
+  safeSet(STORE, String(money));
+  feed(ev.user || 'biri', ev.giftName || 'hediye', count, delta);
+  showDelta(delta);
+  burst(delta >= 0 ? 'gain' : 'loss', count);
+  checkGoal();
+}
+
+function checkGoal(){
+  if (money >= CFG.goal && !goalHit){
+    goalHit = true;
+    const w = $('win'); w.classList.add('show');
+    setTimeout(() => w.classList.remove('show'), 4500);
+  } else if (money < CFG.goal) {
+    goalHit = false;
+  }
+}
+
+/* ---------- TikTok köprüsüne bağlantı (WebSocket) ---------- */
+let WS_URL = q.get('ws') || '';
+if (!WS_URL && /^https?:$/.test(location.protocol)) {
+  WS_URL = (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host;
+}
+const USER = (q.get('user') || '').replace(/^@/, '');
+const KEY = q.get('key') || '';
+let backoff = 1000;
+
+function connectWS(){
+  if (!WS_URL){ setStatus('demo', 'Demo modu (köprü yok, ?test=1 ile dene)'); return; }
+  let ws;
+  try { ws = new WebSocket(WS_URL); } catch(e){ setStatus('err','Bağlantı hatası'); return; }
+  setStatus('demo','Köprüye bağlanılıyor…');
+  ws.onopen = () => {
+    backoff = 1000;
+    setStatus('ok','Köprü bağlı');
+    if (USER) ws.send(JSON.stringify({type:'connect', user:USER, key:KEY}));
+  };
+  ws.onmessage = m => {
+    let d; try { d = JSON.parse(m.data); } catch(e){ return; }
+    if (d.type === 'gift') applyGift(d);
+    else if (d.type === 'status'){
+      if (d.status === 'connected') setStatus('ok', '@' + d.user + ' yayını bağlı');
+      else if (d.status === 'waiting') setStatus('demo', '@' + d.user + ' yayını bekleniyor…');
+      else if (d.status === 'ended') setStatus('err', 'Yayın bitti, yeniden denenecek');
+      else if (d.status === 'error') setStatus('err', 'Hata: ' + (d.message || '').slice(0,60));
+    }
+  };
+  ws.onclose = () => {
+    setStatus('err','Köprü koptu, tekrar deneniyor…');
+    setTimeout(connectWS, backoff);
+    backoff = Math.min(15000, backoff * 1.7);
+  };
+  ws.onerror = () => { try { ws.close(); } catch(e){} };
+}
+connectWS();
+
+/* ---------- Test düğmeleri (?test=1) ---------- */
+if (q.get('test')){
+  const t = $('test'); t.hidden = false;
+  const add = (label, fn) => { const b = document.createElement('button'); b.textContent = label; b.onclick = fn; t.appendChild(b); };
+  add('+GG',     () => applyGift({user:'test', giftName:'GG', count:1}));
+  add('−TikTok', () => applyGift({user:'test', giftName:'TikTok', count:1}));
+  add('GG x10',  () => applyGift({user:'test', giftName:'GG', count:10}));
+  add('Rose',    () => applyGift({user:'test', giftName:'Rose', diamonds:1, count:1}));
+  add('Sıfırla', () => { money = CFG.start; disp = money; goalHit = false; safeSet(STORE, String(money)); });
+}
+
+/* ---------- Ekran açık kalsın ---------- */
+addEventListener('pointerdown', () => {
+  try { if (navigator.wakeLock) navigator.wakeLock.request('screen').catch(()=>{}); } catch(e){}
+}, {once:true});
+})();
+</script>
+</body>
+</html>
