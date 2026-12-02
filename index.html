@@ -19,16 +19,15 @@ h1{font-size:clamp(18px,6vw,28px);font-weight:900;text-align:center;letter-spaci
 .chip{padding:6px 12px;border-radius:999px;font-weight:800;font-size:14px;background:rgba(255,255,255,.1);border:2px solid transparent}
 .chip.gain{border-color:var(--gain);color:var(--gain)}
 .chip.loss{border-color:var(--loss);color:var(--loss)}
-#moneyWrap{display:flex;align-items:center;justify-content:center;gap:8px;padding:6px 10px;border-radius:16px;background:rgba(0,0,0,.45);font-weight:900;font-size:clamp(22px,7.2vw,40px);max-width:100%;font-variant-numeric:tabular-nums;transition:color .2s}
+#moneyWrap{display:flex;align-items:center;justify-content:center;gap:8px;padding:8px 18px;border-radius:16px;background:rgba(0,0,0,.45);font-weight:900;font-size:clamp(24px,8.5vw,44px);max-width:100%;font-variant-numeric:tabular-nums;transition:color .2s}
 #moneyWrap.pop-gain{animation:popg .5s}
 #moneyWrap.pop-loss{animation:popl .5s}
 @keyframes popg{0%{transform:scale(1)}30%{transform:scale(1.15);color:var(--gain)}100%{transform:scale(1)}}
 @keyframes popl{0%{transform:translateX(0)}20%{transform:translateX(-10px);color:var(--loss)}40%{transform:translateX(10px)}60%{transform:translateX(-6px)}100%{transform:translateX(0)}}
-.side{display:flex;flex-direction:column;gap:3px;flex:0 0 auto}
-.gi{display:flex;align-items:center;gap:3px;font-size:11px;font-weight:900;line-height:1;white-space:nowrap}
-.gi img{width:26px;height:26px;object-fit:contain;display:block}
-#lossSide .gi{color:var(--loss);justify-content:flex-start}
-#gainSide .gi{color:var(--gain);justify-content:flex-end}
+.gslot{position:absolute;z-index:3;display:flex;flex-direction:column;align-items:center;gap:2px;pointer-events:none;font-weight:900;font-size:13px;line-height:1}
+.gslot img{width:clamp(46px,15vw,64px);height:clamp(46px,15vw,64px);object-fit:contain;display:block}
+.gslot.gain{color:var(--gain)}.gslot.loss{color:var(--loss)}
+.gslot.tl{top:0;left:0}.gslot.tr{top:0;right:0}.gslot.bl{bottom:0;left:0}.gslot.br{bottom:0;right:0}
 #wins{display:flex;align-items:center;gap:8px;font-weight:900;font-size:16px;color:var(--gold)}
 .slot{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:20px;border:2px dashed rgba(255,255,255,.35);filter:grayscale(1);opacity:.5}
 .slot.on{border:2px solid var(--gold);filter:none;opacity:1;background:rgba(255,210,74,.18)}
@@ -67,7 +66,7 @@ h1{font-size:clamp(18px,6vw,28px);font-weight:900;text-align:center;letter-spaci
 <div id="app">
   <div id="top"><span id="dot"></span><span id="stat">Başlıyor…</span></div>
   <h1 id="title"></h1>
-    <div id="moneyWrap"><div class="side" id="lossSide"></div><span id="money">0</span><div class="side" id="gainSide"></div></div>
+    <div id="moneyWrap"><span id="money">0</span></div>
   <div id="wins"></div>
   <div id="goalTxt"></div>
   <div id="stage">
@@ -137,14 +136,22 @@ const sign = n => (n >= 0 ? '+' : '−') + short(Math.abs(n));
 
 /* ---------- Arayüz ---------- */
 $('title').textContent = CFG.title;
-CFG.rules.forEach(r => {
-  const d = document.createElement('div');
-  d.className = 'gi';
-  const im = document.createElement('img'); im.src = r.img; im.alt = (r.names && r.names[0]) || '';
-  const t = document.createElement('span'); t.textContent = sign(r.delta);
-  if (r.delta >= 0){ d.append(im, t); $('gainSide').appendChild(d); }   // artıranlar sağda
-  else             { d.append(t, im); $('lossSide').appendChild(d); }   // azaltanlar solda
-});
+{
+  // Yuvalar: sağ üst/sağ alt = artıranlar (yeşil), sol üst/sol alt = azaltanlar (kırmızı)
+  const gainPos = ['tr', 'br'], lossPos = ['tl', 'bl'];
+  let gi = 0, li = 0;
+  CFG.rules.forEach(r => {
+    const gain = r.delta >= 0;
+    const pos = gain ? gainPos[gi++] : lossPos[li++];
+    if (!pos) return;
+    const d = document.createElement('div');
+    d.className = 'gslot ' + (gain ? 'gain' : 'loss') + ' ' + pos;
+    const im = document.createElement('img'); im.src = r.img; im.alt = (r.names && r.names[0]) || '';
+    const t = document.createElement('span'); t.textContent = sign(r.delta);
+    d.append(im, t);
+    $('stage').appendChild(d);
+  });
+}
 $('goalTxt').textContent = 'Hedef: ' + fmtFull(CFG.goal);
 $('pctSub').textContent = 'hedefe kalan yol';
 
