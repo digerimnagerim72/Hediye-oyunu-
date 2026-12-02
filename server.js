@@ -13,6 +13,10 @@ const KEY = process.env.KEY || '';              // istersen basit bir şifre koy
 const DEFAULT_USER = process.env.TIKTOK_USER || '';
 const RETRY_MS = 15000;
 
+// Beklenmedik bir hata olursa sunucu kapanmasın, sadece günlüğe yazılsın
+process.on('uncaughtException', e => console.error('[hata:uncaught]', e && e.stack || e));
+process.on('unhandledRejection', e => console.error('[hata:rejection]', e && e.stack || e));
+
 const app = express();
 app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'index.html')));
 app.get('/health', (req, res) => res.send('ok'));
@@ -61,7 +65,17 @@ function scheduleRetry() {
 function attempt() {
   const username = wanted;
   if (!username) return;
-  const c = new Conn(username);
+
+  let c;
+  try {
+    // İkinci parametre (ayarlar) yeni kütüphane sürümlerinde zorunlu.
+    // processInitialData:false => bağlanırken eski hediyeler tekrar sayılmasın.
+    c = new Conn(username, { processInitialData: false });
+  } catch (err) {
+    status('error', { message: String((err && err.message) || err) });
+    scheduleRetry();
+    return;
+  }
   conn = c;
 
   c.on('gift', d => {
@@ -73,9 +87,11 @@ function attempt() {
   });
   c.on('streamEnd', () => { if (conn === c) { status('ended'); scheduleRetry(); } });
   c.on('disconnected', () => { if (conn === c) { status('waiting'); scheduleRetry(); } });
+  c.on('error', err => console.error('[kütüphane hatası]', (err && err.message) || err));
 
   status('waiting');
-  c.connect()
+  Promise.resolve()
+    .then(() => c.connect())
     .then(() => { if (conn === c) status('connected'); })
     .catch(err => {
       if (conn === c) {
