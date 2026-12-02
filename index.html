@@ -2,11 +2,11 @@
 <html lang="tr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Milyar Yolu</title>
 <style>
 :root{--bg1:#1d1033;--bg2:#08040f;--gain:#3dff8a;--loss:#ff4d6d;--gold:#ffd24a}
-*{box-sizing:border-box;margin:0;padding:0}
+*{box-sizing:border-box;margin:0;padding:0;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;background:var(--bg2);color:#fff;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;touch-action:manipulation}
 body{background:radial-gradient(circle at 50% 35%,var(--bg1),var(--bg2) 70%)}
 canvas#fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
@@ -373,6 +373,19 @@ if (CFG.tapMax > 0) {
 addEventListener('pointerdown', () => {
   try { if (navigator.wakeLock) navigator.wakeLock.request('screen').catch(()=>{}); } catch(e){}
 }, {once:true});
+/* ---------- Çift dokunma / pinch zoom engeli ---------- */
+(function(){
+  let lastEnd = 0;
+  document.addEventListener('touchend', e => {
+    const now = Date.now();
+    if (now - lastEnd <= 350) e.preventDefault();
+    lastEnd = now;
+  }, {passive:false});
+  document.addEventListener('dblclick', e => e.preventDefault(), {passive:false});
+  ['gesturestart','gesturechange','gestureend'].forEach(ev =>
+    document.addEventListener(ev, e => e.preventDefault(), {passive:false}));
+  document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preventDefault(); }, {passive:false});
+})();
 })();
 </script>
 </body>
